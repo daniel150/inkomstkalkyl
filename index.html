@@ -36,6 +36,12 @@ input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:line
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:var(--bg);border:5px solid var(--acc)}
 input[type=range]::-moz-range-thumb{width:20px;height:20px;box-sizing:border-box;border-radius:50%;background:var(--bg);border:5px solid var(--acc)}
 input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);margin:7px 44px 7px 0;flex:none}
+input.on{width:20px;height:20px;margin:0 10px 0 0;vertical-align:-4px}
+.sec{position:relative}.sec>.on{position:absolute;right:44px;top:17px;margin:0;z-index:1}
+.sw{display:flex;justify-content:space-between;align-items:center;font-size:14px;min-height:40px}.sw label{display:flex;align-items:center;gap:8px;cursor:pointer}
+input[role=switch]{appearance:none;-webkit-appearance:none;width:40px;height:22px;margin:0;border-radius:11px;background:var(--acc);position:relative;cursor:pointer}
+input[role=switch]::after{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;border-radius:50%;background:var(--bg);transition:left .15s}input[role=switch]:checked::after{left:21px}
+#benN{margin:0 0 10px}input:disabled{opacity:.45;cursor:default}.off label,.off .sw,.off .note{opacity:.55}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 button{font:600 14px Inter,sans-serif;height:40px;padding:0 14px;border:0;border-radius:8px;background:var(--zone);color:var(--acc);cursor:pointer}
 button:hover{background:var(--line)}button:disabled{opacity:.5;cursor:default}
@@ -55,7 +61,7 @@ summary{cursor:pointer;font:600 18px "Space Grotesk",sans-serif;padding:16px 0 1
 <p class="note intro">Skatteregler för 2026. Resultatet är en uppskattning, inte skatte- eller löneråd. Startvärdena är exempel, byt till dina egna.</p>
 <div id="main"></div><p id="warn" role="alert"></p>
 <div class="acts"><button id="maxB">Maximal lön</button><button id="undo">Ångra</button><button id="reset">Återställ</button></div>
-<details open><summary>Tjänstebil</summary><div id="carF"></div><p class="note" id="carN"></p></details>
+<div class="sec"><input type="checkbox" class="on" id="carOn" aria-label="Räkna med tjänstebil"><details open><summary>Tjänstebil</summary><div id="carF"></div><p class="note" id="carN"></p></details></div>
 <details open><summary>Antaganden</summary><div id="adv"></div></details>
 </aside>
 <main><div class="res">
@@ -75,7 +81,7 @@ summary{cursor:pointer;font:600 18px "Space Grotesk",sans-serif;padding:16px 0 1
 </div></main>
 <script>
 {
-const D={rate:1000,share:80,deg:100,salary:0,save:0,extra:0,hours:168,other:0,vac:30,aga:31.42,pen:4.5,slp:false,tax:33,tools:1500,car:0,ben:0,now:0,hold:'save'};
+const D={rate:1000,share:80,deg:100,salary:0,save:0,extra:0,hours:168,other:0,vac:30,aga:31.42,pen:4.5,slp:false,tax:33,tools:1500,car:0,ben:0,benNet:false,toolsOn:true,carOn:true,extraOn:true,now:0,hold:'save'};
 const PBB=59200;
 function tax(m,rate){ // SKV 433, 2026, under 66 år
   const y=Math.max(0,m*12),p=PBB;
@@ -86,13 +92,21 @@ function tax(m,rate){ // SKV 433, 2026, under 66 år
   const job=Math.max(0,u-ga)*ki,red=b>240000?1500:Math.max(0,b-40000)*.0075;
   return (Math.max(0,b*ki-job-red)+b*.0116+Math.max(0,b-643000)*.2+Math.min(b,118428)*.01)/12;
 }
-function calc(s){
+function core(s){
   const cust=s.rate*s.hours*s.deg/100,rev=cust*s.share/100+s.other,slp=s.slp?.2426:0;
   const v=s.vac*.0048,a=s.aga/100,pp=s.pen/100,k=(1+v)*(1+a)+pp*(1+slp);
   const fixed=s.tools+s.car+s.ben*a,room=rev-fixed,maxSave=Math.max(0,room-s.extra*(1+slp)),max=maxSave/k;
   const gross=s.hold==='salary'?Math.min(s.salary,max):Math.max(0,maxSave-s.save)/k;
   const save=maxSave-gross*k,t=tax(gross+s.ben,s.tax); // bilförmånen beskattas som lön
   return {cust,rev,gross,save,max,maxSave,maxExtra:Math.max(0,room/(1+slp)),short:room-s.extra*(1+slp),vac:gross*v,aga:(gross*(1+v)+s.ben)*a,pen:gross*pp,slp:(gross*pp+s.extra)*slp,tax:t,net:gross-t,fixed};
+}
+// Avstängda delar räknas som 0. Netto = skatten på förmånen, räknas om till det bruttovärde som ger den skatten.
+function calc(s){
+  s={...s,tools:s.toolsOn?s.tools:0,extra:s.extraOn?s.extra:0,car:s.carOn?s.car:0,ben:s.carOn?s.ben:0};
+  const cost=c=>tax(c.gross+c.ben,s.tax)-tax(c.gross,s.tax),at=b=>({...core({...s,ben:b}),ben:b});
+  let c=at(s.ben);
+  if(s.benNet&&s.ben){let lo=0,hi=s.ben*10+60000;for(let i=0;i<50;i++){const m=(lo+hi)/2;cost(at(m))<s.ben?lo=m:hi=m}c=at(hi)}
+  return {...c,benCost:cost(c),tools:s.tools,extra:s.extra,car:s.car};
 }
 const F=[ // id, namn, enhet, min, max, steg, hjälptext
 ['rate','Timpris från kund','kr/h',0,2500,10,'Exklusive moms'],
@@ -106,40 +120,45 @@ const A=[
 ['pen','Tjänstepension, andel av bruttolön','%'],['slp','Räkna in särskild löneskatt på pension (24,26 %)'],['tax','Kommunalskatt inklusive begravningsavgift','%'],
 ['tools','Arbetsverktyg (exempel)','kr'],
 ['other','Övrig intäkt utöver timpriset','kr'],['now','Din nuvarande bruttolön, för jämförelse','kr']];
-const B=[['car','Bilens kostnad per månad','kr','Leasing, försäkring, drivmedel med mera'],['ben','Förmånsvärde per månad','kr','Beskattas som lön, och arbetsgivaravgift tillkommer']];
+const B=[['car','Bilens kostnad per månad','kr','Leasing, försäkring, drivmedel med mera'],['ben','Förmånsvärde per månad','kr','']];
 const $=i=>document.getElementById(i),kr=n=>Math.round(n).toLocaleString('sv-SE')+' kr';
+const BOOL=['slp','benNet','toolsOn','carOn','extraOn'],chk=(i,n)=>`<input type="checkbox" class="on" id="${i}" aria-label="Räkna med ${n}">`;
 const num=(i,n,u)=>`<span class="u"><input type="number" inputmode="decimal" min="0" step="any" id="${i}" aria-label="${n}"><span>${u}</span></span>`;
-$('main').innerHTML=F.map(([i,n,u,a,b,st,h])=>`<div class="f"><div class="t"><div>${n}${h?`<small>${h}</small>`:''}</div>${num(i,n,u)}</div><input type="range" id="${i}R" min="${a}" max="${b}" step="${st}" aria-label="${n}, reglage"></div>`).join('');
-$('carF').innerHTML=B.map(([i,n,u,t])=>`<div class="f t"><label for="${i}">${n}<small>${t}</small></label>${num(i,n,u)}</div>`).join('');
-$('adv').innerHTML=A.map(([i,n,u])=>`<div class="f t" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><label for="${i}">${n}</label>${u?num(i,n,u):`<input type="checkbox" id="${i}">`}</div>`).join('');
+$('main').innerHTML=F.map(([i,n,u,a,b,st,h])=>`<div class="f"><div class="t"><div>${i==='extra'?chk('extraOn','extra tjänstepension'):''}${n}${h?`<small>${h}</small>`:''}</div>${num(i,n,u)}</div><input type="range" id="${i}R" min="${a}" max="${b}" step="${st}" aria-label="${n}, reglage"></div>`).join('');
+$('carF').innerHTML=B.map(([i,n,u,t])=>`<div class="f t"><label for="${i}">${n}<small>${t}</small></label>${num(i,n,u)}</div>`).join('')+'<div class="sw"><span>Beloppet är</span><label><span>Brutto</span><input type="checkbox" role="switch" id="benNet" aria-label="Förmånsvärdet anges netto"><span>Netto</span></label></div><p class="note" id="benN"></p>';
+$('adv').innerHTML=A.map(([i,n,u])=>`<div class="f t" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><label for="${i}">${i==='tools'?chk('toolsOn','arbetsverktyg'):''}${n}</label>${u?num(i,n,u):`<input type="checkbox" id="${i}">`}</div>`).join('');
 let s={...D},hist=[],last='';
 const LIM={share:100,deg:100,aga:100,pen:100,tax:60,vac:60,hours:744};
 function set(i,v){
   if(i!==last){hist.push({...s});last=i}
-  if(i==='slp')s.slp=v;else{v=Math.min(Math.max(0,+v||0),LIM[i]??1e7);
+  if(BOOL.includes(i))s[i]=v;else{v=Math.min(Math.max(0,+v||0),LIM[i]??1e7);
     if(i==='salary'){const m=calc({...s,hold:'save',save:0}).gross;if(v>=m-100){s.hold='save';s.save=0}else{s.hold='salary';s.salary=v}}
     else if(i==='save'){s.hold='save';s.save=v}else s[i]=v}
   draw();
 }
 function draw(){
   const c=calc(s),on=document.activeElement?.id,show={...s,salary:Math.round(c.gross),save:Math.round(c.save)};
+  for(const i of BOOL)$(i).checked=s[i];
+  for(const [i,k] of [['tools','toolsOn'],['car','carOn'],['ben','carOn'],['benNet','carOn'],['extra','extraOn'],['extraR','extraOn']])$(i).disabled=!s[k];
+  $('carF').classList.toggle('off',!s.carOn);
   $('salaryR').max=Math.ceil(c.max);$('saveR').max=Math.ceil(c.maxSave);$('extraR').max=Math.ceil(c.maxExtra);
-  for(const [i] of [...F,...B,...A]){if(i==='slp'){$(i).checked=s.slp;continue}
+  for(const [i] of [...F,...B,...A]){if(i==='slp')continue;
     if(on!==i)$(i).value=show[i];if($(i+'R')&&on!==i+'R')$(i+'R').value=show[i]}
   for(const [i] of F){const e=$(i+'R');e.style.setProperty('--p',(+e.max?e.value/e.max*100:0)+'%')}
   $('kNet').textContent=kr(c.net);$('kGross').textContent=kr(c.gross);$('kSave').textContent=kr(c.save);$('kRev').textContent=kr(c.rev);
-  const R=[['Nettolön',c.net,'#ffffff','var(--acc)'],['Inkomstskatt',c.tax,'#ff9d8a'],['Arbetsgivaravgifter',c.aga,'#ff6b57'],['Särskild löneskatt',c.slp,'#e04a3a'],['Semester, avsättning',c.vac,'#9fe0ff'],['Tjänstepension',c.pen,'#5cc3f5'],['Extra tjänstepension',s.extra,'#2fa3e0'],['Företagskonto',c.save,'#ffd84d'],['Tjänstebil',s.car,'#f59ad0'],['Arbetsverktyg',s.tools,'#b9c4ea'],['Konsultbolagets andel',c.cust*(1-s.share/100),'#6f86e8']].filter(r=>r[1]>0||r[0]==='Företagskonto');
+  const R=[['Nettolön',c.net,'#ffffff','var(--acc)'],['Inkomstskatt',c.tax,'#ff9d8a'],['Arbetsgivaravgifter',c.aga,'#ff6b57'],['Särskild löneskatt',c.slp,'#e04a3a'],['Semester, avsättning',c.vac,'#9fe0ff'],['Tjänstepension',c.pen,'#5cc3f5'],['Extra tjänstepension',c.extra,'#2fa3e0'],['Företagskonto',c.save,'#ffd84d'],['Tjänstebil',c.car,'#f59ad0'],['Arbetsverktyg',c.tools,'#b9c4ea'],['Konsultbolagets andel',c.cust*(1-s.share/100),'#6f86e8']].filter(r=>r[1]>0||r[0]==='Företagskonto');
   const tot=c.cust+s.other||1,h=s.hours*s.deg/100||1;
   $('strip').innerHTML=R.map(r=>`<i style="flex:${r[1]/tot} 1 0;background:${r[2]}" title="${r[0]}"></i>`).join('');
   $('cap').textContent=`Av varje timme på ${kr(s.rate)} får du ut ${kr(c.net/h)} efter skatt.`;
   $('rows').innerHTML=R.map(r=>`<div class="r"><span>${r[0]}</span><em><i style="width:${Math.min(100,Math.max(0,r[1]/tot*100))}%;background:${r[3]||r[2]}"></i></em><b>${kr(r[1])}</b><span>${kr(r[1]/h)}/h</span></div>`).join('')+`<div class="r sum"><span>${s.other?'Fakturerat plus övrig intäkt':'Fakturerat till kund'}</span><b>${kr(c.cust+s.other)}</b><span>${kr((c.cust+s.other)/h)}/h</span></div>`;
-  const o=calc({...s,car:0,ben:0}),dn=o.net-c.net,ds=o.save-c.save;
-  $('carN').textContent=s.car||s.ben?`Med bilen får du ${kr(dn)} mindre efter skatt${ds>=1?` och ${kr(ds)} mindre till företagskontot`:''} per månad.`:'Fyll i båda fälten för att se vad bilen kostar dig.';
-  const pens=c.pen+s.extra,w=[];
+  $('benN').textContent=c.ben?(s.benNet?`Motsvarar ${kr(c.ben)} brutto, som är det du beskattas för.`:`Kostar dig ${kr(c.benCost)} netto i skatt.`):'Brutto är värdet du beskattas för. Netto är vad det kostar dig i skatt.';
+  const o=calc({...s,carOn:false}),dn=o.net-c.net,ds=o.save-c.save;
+  $('carN').textContent=!s.carOn?'Bilen är avstängd och räknas inte med.':c.car||c.ben?`Med bilen får du ${kr(dn)} mindre efter skatt${ds>=1?` och ${kr(ds)} mindre till företagskontot`:''} per månad.`:'Fyll i båda fälten för att se vad bilen kostar dig.';
+  const pens=c.pen+c.extra,w=[];
   if(c.net<0)w.push('Skatten på bilförmånen är högre än lönen.');
   if(c.short<0)w.push(`Kostnaderna är ${kr(-c.short)} högre än intäkten.`);
   if(s.hold==='save'&&s.save>c.maxSave+1&&c.short>=0)w.push(`Företagskontot kan högst få ${kr(c.maxSave)}.`);
-  if(pens>Math.min(.35*c.gross,10*PBB/12)&&s.extra>0)w.push('Pensionen överstiger huvudregelns avdragsgräns: 35 % av lönen, högst 592 000 kr per år 2026.');
+  if(pens>Math.min(.35*c.gross,10*PBB/12)&&c.extra>0)w.push('Pensionen överstiger huvudregelns avdragsgräns: 35 % av lönen, högst 592 000 kr per år 2026.');
   $('warn').textContent=w.join(' ');
   $('chg').textContent=s.now?`Löneförändring mot nuvarande bruttolön: ${((c.gross/s.now-1)*100).toLocaleString('sv-SE',{maximumFractionDigits:0,signDisplay:'exceptZero'})} %. Skillnad efter skatt: ${kr(c.net-(s.now-tax(s.now,s.tax)))} per månad.`:'Fyll i din nuvarande lön under Antaganden för att se löneförändringen.';
   $('undo').disabled=!hist.length;

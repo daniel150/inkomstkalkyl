@@ -18,7 +18,9 @@ main{height:100vh;overflow-y:auto;container-type:inline-size}
 .hero{background:#1240e0;color:#fff;border-radius:16px;padding:clamp(20px,2.4vw,32px)}
 .keys{display:grid;grid-template-columns:1.7fr 1fr 1fr 1fr;gap:16px 24px;margin-bottom:24px}.keys>div{align-self:end;font-size:14px}
 .big{font-size:clamp(20px,2.7cqi,30px);white-space:nowrap;margin-top:4px}.keys div:first-child .big{font-size:clamp(38px,5.6cqi,64px)}
-.strip{display:flex;height:36px;gap:2px;border-radius:8px;overflow:hidden}.strip i{display:block;transition:flex-grow .15s}
+.strip{display:flex;height:36px;gap:2px;border-radius:8px;overflow:hidden}.strip i{display:block;min-width:4px;transition:flex-grow .15s}
+.strip i:hover{filter:brightness(1.12)}
+#tip{position:fixed;z-index:9;pointer-events:none;background:#0b0f1c;color:#fff;border-radius:8px;padding:8px 12px;font-size:14px;white-space:nowrap;box-shadow:0 4px 16px #0006}#tip b{display:block;font-size:16px}#tip[hidden]{display:none}
 .cap{font-size:14px;margin:10px 0 0}
 .box{background:var(--bg);border-radius:16px;padding:clamp(18px,2vw,28px)}
 .f{padding:10px 0}.f .t{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -79,6 +81,7 @@ summary{cursor:pointer;font:600 18px "Space Grotesk",sans-serif;padding:16px 0 1
 <p class="note" id="chg"></p>
 <p class="note">Bilförmånen räknas in i skatten och i arbetsgivaravgifterna, men inte i semester eller tjänstepension. Skatten är en uppskattning för 2026 för dig som inte fyllt 66 vid årets ingång, utan andra inkomster, avdrag eller kyrkoavgift, räknad på månadslönen gånger tolv. Formlerna följer <a href="https://skatteverket.se/download/18.1522bf3f19aea8075ba55c/1766385913260/teknisk-beskrivning-skv-433-2026-utgava-36.pdf" style="color:var(--acc)">Skatteverkets SKV 433</a>. Verktyget är fristående och inte kopplat till något konsultbolag.</p></section>
 </div></main>
+<div id="tip" role="tooltip" hidden><span id="tipN"></span><b id="tipV"></b></div>
 <script>
 {
 const D={rate:1000,share:80,deg:100,salary:0,save:0,extra:0,hours:168,other:0,vac:30,aga:31.42,pen:4.5,slp:false,tax:33,tools:1500,car:0,ben:0,benNet:false,toolsOn:true,carOn:true,extraOn:true,now:0,hold:'save'};
@@ -148,7 +151,7 @@ function draw(){
   $('kNet').textContent=kr(c.net);$('kGross').textContent=kr(c.gross);$('kSave').textContent=kr(c.save);$('kRev').textContent=kr(c.rev);
   const R=[['Nettolön',c.net,'#ffffff','var(--acc)'],['Inkomstskatt',c.tax,'#ff9d8a'],['Arbetsgivaravgifter',c.aga,'#ff6b57'],['Särskild löneskatt',c.slp,'#e04a3a'],['Semester, avsättning',c.vac,'#9fe0ff'],['Tjänstepension',c.pen,'#5cc3f5'],['Extra tjänstepension',c.extra,'#2fa3e0'],['Företagskonto',c.save,'#ffd84d'],['Tjänstebil',c.car,'#f59ad0'],['Arbetsverktyg',c.tools,'#b9c4ea'],['Konsultbolagets andel',c.cust*(1-s.share/100),'#6f86e8']].filter(r=>r[1]>0||r[0]==='Företagskonto');
   const tot=c.cust+s.other||1,h=s.hours*s.deg/100||1;
-  $('strip').innerHTML=R.map(r=>`<i style="flex:${r[1]/tot} 1 0;background:${r[2]}" title="${r[0]}"></i>`).join('');
+  $('strip').innerHTML=R.filter(r=>r[1]>=.5).map(r=>`<i style="flex:${r[1]/tot} 1 0;background:${r[2]}" data-n="${r[0]}" data-v="${kr(r[1])} (${(r[1]/tot*100).toLocaleString('sv-SE',{maximumFractionDigits:1})} %)"></i>`).join('');
   $('cap').textContent=`Av varje timme på ${kr(s.rate)} får du ut ${kr(c.net/h)} efter skatt.`;
   $('rows').innerHTML=R.map(r=>`<div class="r"><span>${r[0]}</span><em><i style="width:${Math.min(100,Math.max(0,r[1]/tot*100))}%;background:${r[3]||r[2]}"></i></em><b>${kr(r[1])}</b><span>${kr(r[1]/h)}/h</span></div>`).join('')+`<div class="r sum"><span>${s.other?'Fakturerat plus övrig intäkt':'Fakturerat till kund'}</span><b>${kr(c.cust+s.other)}</b><span>${kr((c.cust+s.other)/h)}/h</span></div>`;
   $('benN').textContent=c.ben?(s.benNet?`Motsvarar ${kr(c.ben)} brutto, som är det du beskattas för.`:`Kostar dig ${kr(c.benCost)} netto i skatt.`):'Brutto är värdet du beskattas för. Netto är vad det kostar dig i skatt.';
@@ -169,6 +172,16 @@ document.addEventListener('change',()=>{last='';const a=document.activeElement;i
 $('maxB').onclick=()=>{last='';set('save',0);last=''};
 $('undo').onclick=()=>{if(hist.length)s=hist.pop();last='';draw()};
 $('reset').onclick=()=>{hist.push({...s});s={...D};last='';draw()};
+const tip=$('tip'),strip=$('strip');
+const showTip=e=>{const i=e.target.closest('i');if(!i){return}
+  $('tipN').textContent=i.dataset.n;$('tipV').textContent=i.dataset.v;tip.hidden=false;
+  const b=strip.getBoundingClientRect(),w=tip.offsetWidth;
+  tip.style.left=Math.max(8,Math.min(innerWidth-w-8,e.clientX-w/2))+'px';
+  tip.style.top=(b.top-tip.offsetHeight-8<4?b.bottom+8:b.top-tip.offsetHeight-8)+'px'};
+strip.addEventListener('pointermove',showTip);strip.addEventListener('pointerdown',showTip);
+strip.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch')tip.hidden=true});
+document.addEventListener('pointerdown',e=>{if(!strip.contains(e.target))tip.hidden=true});
+document.addEventListener('scroll',()=>tip.hidden=true,true);
 const start=d=>{let o=d?.s;if(!o)try{o=JSON.parse(localStorage.getItem('konsultkalkyl'))}catch{}
   if(o)for(const k in D)if(typeof o[k]===typeof D[k])s[k]=o[k];draw()};
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({s}));

@@ -73,7 +73,7 @@ summary{cursor:pointer;font:600 18px "Space Grotesk",sans-serif;padding:16px 0 1
 </div></main>
 <script>
 {
-const D={rate:1000,share:80,deg:100,salary:0,save:0,extra:0,hours:168,other:0,vac:30,aga:31.42,pen:4.5,slp:false,tax:33,tools:1500,safe:800,conf:1800,now:0,hold:'save'};
+const D={rate:1000,share:80,deg:100,salary:0,save:0,extra:0,hours:168,other:0,vac:30,aga:31.42,pen:4.5,slp:false,tax:33,tools:1500,now:0,hold:'save'};
 const PBB=59200;
 function tax(m,rate){ // SKV 433, 2026, under 66 år
   const y=Math.max(0,m*12),p=PBB;
@@ -87,7 +87,7 @@ function tax(m,rate){ // SKV 433, 2026, under 66 år
 function calc(s){
   const cust=s.rate*s.hours*s.deg/100,rev=cust*s.share/100+s.other,slp=s.slp?.2426:0;
   const v=s.vac*.0048,a=s.aga/100,pp=s.pen/100,k=(1+v)*(1+a)+pp*(1+slp);
-  const fixed=s.tools+s.safe+s.conf,room=rev-fixed,maxSave=Math.max(0,room-s.extra*(1+slp)),max=maxSave/k;
+  const fixed=s.tools,room=rev-fixed,maxSave=Math.max(0,room-s.extra*(1+slp)),max=maxSave/k;
   const gross=s.hold==='salary'?Math.min(s.salary,max):Math.max(0,maxSave-s.save)/k;
   const save=maxSave-gross*k,t=tax(gross,s.tax);
   return {cust,rev,gross,save,max,maxSave,maxExtra:Math.max(0,room/(1+slp)),short:room-s.extra*(1+slp),vac:gross*v,aga:gross*(1+v)*a,pen:gross*pp,slp:(gross*pp+s.extra)*slp,tax:t,net:gross-t,fixed};
@@ -102,7 +102,7 @@ const F=[ // id, namn, enhet, min, max, steg, hjälptext
 const A=[
 ['hours','Fakturerade timmar per månad vid 100 %','h'],['vac','Semesterdagar per år','dagar'],['aga','Arbetsgivaravgifter','%'],
 ['pen','Tjänstepension, andel av bruttolön','%'],['slp','Räkna in särskild löneskatt på pension (24,26 %)'],['tax','Kommunalskatt inklusive begravningsavgift','%'],
-['tools','Arbetsverktyg (exempel)','kr'],['safe','Trygghetspaket (exempel)','kr'],['conf','Konferenskonto (exempel)','kr'],
+['tools','Arbetsverktyg (exempel)','kr'],
 ['other','Övrig intäkt utöver timpriset','kr'],['now','Din nuvarande bruttolön, för jämförelse','kr']];
 const $=i=>document.getElementById(i),kr=n=>Math.round(n).toLocaleString('sv-SE')+' kr';
 const num=(i,n,u)=>`<span class="u"><input type="number" inputmode="decimal" min="0" step="any" id="${i}" aria-label="${n}"><span>${u}</span></span>`;
@@ -124,7 +124,7 @@ function draw(){
     if(on!==i)$(i).value=show[i];if($(i+'R')&&on!==i+'R')$(i+'R').value=show[i]}
   for(const [i] of F){const e=$(i+'R');e.style.setProperty('--p',(+e.max?e.value/e.max*100:0)+'%')}
   $('kNet').textContent=kr(c.net);$('kGross').textContent=kr(c.gross);$('kSave').textContent=kr(c.save);$('kRev').textContent=kr(c.rev);
-  const R=[['Nettolön',c.net,'#ffffff','var(--acc)'],['Inkomstskatt',c.tax,'#ff9d8a'],['Arbetsgivaravgifter',c.aga,'#ff6b57'],['Särskild löneskatt',c.slp,'#e04a3a'],['Semester, avsättning',c.vac,'#9fe0ff'],['Tjänstepension',c.pen,'#5cc3f5'],['Extra tjänstepension',s.extra,'#2fa3e0'],['Företagskonto',c.save,'#ffd84d'],['Arbetsverktyg',s.tools,'#b9c4ea'],['Trygghetspaket',s.safe,'#b9c4ea'],['Konferenskonto',s.conf,'#b9c4ea'],['Konsultbolagets andel',c.cust*(1-s.share/100),'#6f86e8']].filter(r=>r[1]>0||r[0]==='Företagskonto');
+  const R=[['Nettolön',c.net,'#ffffff','var(--acc)'],['Inkomstskatt',c.tax,'#ff9d8a'],['Arbetsgivaravgifter',c.aga,'#ff6b57'],['Särskild löneskatt',c.slp,'#e04a3a'],['Semester, avsättning',c.vac,'#9fe0ff'],['Tjänstepension',c.pen,'#5cc3f5'],['Extra tjänstepension',s.extra,'#2fa3e0'],['Företagskonto',c.save,'#ffd84d'],['Arbetsverktyg',s.tools,'#b9c4ea'],['Konsultbolagets andel',c.cust*(1-s.share/100),'#6f86e8']].filter(r=>r[1]>0||r[0]==='Företagskonto');
   const tot=c.cust+s.other||1,h=s.hours*s.deg/100||1;
   $('strip').innerHTML=R.map(r=>`<i style="flex:${r[1]/tot} 1 0;background:${r[2]}" title="${r[0]}"></i>`).join('');
   $('cap').textContent=`Av varje timme på ${kr(s.rate)} får du ut ${kr(c.net/h)} efter skatt.`;

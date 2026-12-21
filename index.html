@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="sv"><head><meta charset="utf-8">
 <title>Konsultkalkyl timpris till lön</title>
-<meta name="claude:search" content="Kalkylator på svenska för anställda konsulter med rörlig lön. Skriv in timpris och din andel, dra i reglage för lön, företagskonto och pension, och se arbetsgivaravgifter, semester, skatt och nettolön. Kallas även lönekalkylator eller konsultlön. Reglage och antaganden i en sidopanel till vänster, koboltblått resultatfält med staplar per post till höger.">
+<meta name="claude:search" content="Kalkylator på svenska för anställda konsulter med rörlig lön. Skriv in timpris och din andel, dra i reglage för lön, företagskonto och pension, lägg till tjänstebil, och se arbetsgivaravgifter, semester, skatt och nettolön. Kallas även lönekalkylator eller konsultlön. Reglage och antaganden i en sidopanel till vänster, koboltblått resultatfält med staplar per post till höger.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap">
 <style>
@@ -25,6 +25,7 @@ main{height:100vh;overflow-y:auto;container-type:inline-size}
 .note{margin:12px 0 0;max-width:90ch}
 .note.intro{margin:0 0 12px}
 .f small,.note{color:var(--mut);font-size:13px;display:block}
+#carF .f{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px}#carN{margin:4px 0 16px}
 #adv .f{padding:5px 0;font-size:14px}
 .u{display:flex;align-items:center;gap:8px;flex:none;color:var(--mut);font-size:13px}.u span{width:36px}
 input[type=number]{width:96px;height:36px;font:600 15px Inter,sans-serif;text-align:right;padding:0 10px;border:1px solid transparent;border-radius:8px;background:var(--zone);color:var(--ink);appearance:textfield;-moz-appearance:textfield}
@@ -54,6 +55,7 @@ summary{cursor:pointer;font:600 18px "Space Grotesk",sans-serif;padding:16px 0 1
 <p class="note intro">Skatteregler för 2026. Resultatet är en uppskattning, inte skatte- eller löneråd. Startvärdena är exempel, byt till dina egna.</p>
 <div id="main"></div><p id="warn" role="alert"></p>
 <div class="acts"><button id="maxB">Maximal lön</button><button id="undo">Ångra</button><button id="reset">Återställ</button></div>
+<details open><summary>Tjänstebil</summary><div id="carF"></div><p class="note" id="carN"></p></details>
 <details open><summary>Antaganden</summary><div id="adv"></div></details>
 </aside>
 <main><div class="res">
@@ -69,11 +71,11 @@ summary{cursor:pointer;font:600 18px "Space Grotesk",sans-serif;padding:16px 0 1
 </section>
 <section class="box"><h2>Så fördelas kundens pengar</h2><div id="rows"></div>
 <p class="note" id="chg"></p>
-<p class="note">Skatten är en uppskattning för 2026 för dig som inte fyllt 66 vid årets ingång, utan andra inkomster, avdrag eller kyrkoavgift, räknad på månadslönen gånger tolv. Formlerna följer <a href="https://skatteverket.se/download/18.1522bf3f19aea8075ba55c/1766385913260/teknisk-beskrivning-skv-433-2026-utgava-36.pdf" style="color:var(--acc)">Skatteverkets SKV 433</a>. Verktyget är fristående och inte kopplat till något konsultbolag.</p></section>
+<p class="note">Bilförmånen räknas in i skatten och i arbetsgivaravgifterna, men inte i semester eller tjänstepension. Skatten är en uppskattning för 2026 för dig som inte fyllt 66 vid årets ingång, utan andra inkomster, avdrag eller kyrkoavgift, räknad på månadslönen gånger tolv. Formlerna följer <a href="https://skatteverket.se/download/18.1522bf3f19aea8075ba55c/1766385913260/teknisk-beskrivning-skv-433-2026-utgava-36.pdf" style="color:var(--acc)">Skatteverkets SKV 433</a>. Verktyget är fristående och inte kopplat till något konsultbolag.</p></section>
 </div></main>
 <script>
 {
-const D={rate:1000,share:80,deg:100,salary:0,save:0,extra:0,hours:168,other:0,vac:30,aga:31.42,pen:4.5,slp:false,tax:33,tools:1500,now:0,hold:'save'};
+const D={rate:1000,share:80,deg:100,salary:0,save:0,extra:0,hours:168,other:0,vac:30,aga:31.42,pen:4.5,slp:false,tax:33,tools:1500,car:0,ben:0,now:0,hold:'save'};
 const PBB=59200;
 function tax(m,rate){ // SKV 433, 2026, under 66 år
   const y=Math.max(0,m*12),p=PBB;
@@ -87,10 +89,10 @@ function tax(m,rate){ // SKV 433, 2026, under 66 år
 function calc(s){
   const cust=s.rate*s.hours*s.deg/100,rev=cust*s.share/100+s.other,slp=s.slp?.2426:0;
   const v=s.vac*.0048,a=s.aga/100,pp=s.pen/100,k=(1+v)*(1+a)+pp*(1+slp);
-  const fixed=s.tools,room=rev-fixed,maxSave=Math.max(0,room-s.extra*(1+slp)),max=maxSave/k;
+  const fixed=s.tools+s.car+s.ben*a,room=rev-fixed,maxSave=Math.max(0,room-s.extra*(1+slp)),max=maxSave/k;
   const gross=s.hold==='salary'?Math.min(s.salary,max):Math.max(0,maxSave-s.save)/k;
-  const save=maxSave-gross*k,t=tax(gross,s.tax);
-  return {cust,rev,gross,save,max,maxSave,maxExtra:Math.max(0,room/(1+slp)),short:room-s.extra*(1+slp),vac:gross*v,aga:gross*(1+v)*a,pen:gross*pp,slp:(gross*pp+s.extra)*slp,tax:t,net:gross-t,fixed};
+  const save=maxSave-gross*k,t=tax(gross+s.ben,s.tax); // bilförmånen beskattas som lön
+  return {cust,rev,gross,save,max,maxSave,maxExtra:Math.max(0,room/(1+slp)),short:room-s.extra*(1+slp),vac:gross*v,aga:(gross*(1+v)+s.ben)*a,pen:gross*pp,slp:(gross*pp+s.extra)*slp,tax:t,net:gross-t,fixed};
 }
 const F=[ // id, namn, enhet, min, max, steg, hjälptext
 ['rate','Timpris från kund','kr/h',0,2500,10,'Exklusive moms'],
@@ -104,9 +106,11 @@ const A=[
 ['pen','Tjänstepension, andel av bruttolön','%'],['slp','Räkna in särskild löneskatt på pension (24,26 %)'],['tax','Kommunalskatt inklusive begravningsavgift','%'],
 ['tools','Arbetsverktyg (exempel)','kr'],
 ['other','Övrig intäkt utöver timpriset','kr'],['now','Din nuvarande bruttolön, för jämförelse','kr']];
+const B=[['car','Bilens kostnad per månad','kr','Leasing, försäkring, drivmedel med mera'],['ben','Förmånsvärde per månad','kr','Beskattas som lön, och arbetsgivaravgift tillkommer']];
 const $=i=>document.getElementById(i),kr=n=>Math.round(n).toLocaleString('sv-SE')+' kr';
 const num=(i,n,u)=>`<span class="u"><input type="number" inputmode="decimal" min="0" step="any" id="${i}" aria-label="${n}"><span>${u}</span></span>`;
 $('main').innerHTML=F.map(([i,n,u,a,b,st,h])=>`<div class="f"><div class="t"><div>${n}${h?`<small>${h}</small>`:''}</div>${num(i,n,u)}</div><input type="range" id="${i}R" min="${a}" max="${b}" step="${st}" aria-label="${n}, reglage"></div>`).join('');
+$('carF').innerHTML=B.map(([i,n,u,t])=>`<div class="f t"><label for="${i}">${n}<small>${t}</small></label>${num(i,n,u)}</div>`).join('');
 $('adv').innerHTML=A.map(([i,n,u])=>`<div class="f t" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><label for="${i}">${n}</label>${u?num(i,n,u):`<input type="checkbox" id="${i}">`}</div>`).join('');
 let s={...D},hist=[],last='';
 const LIM={share:100,deg:100,aga:100,pen:100,tax:60,vac:60,hours:744};
@@ -120,16 +124,19 @@ function set(i,v){
 function draw(){
   const c=calc(s),on=document.activeElement?.id,show={...s,salary:Math.round(c.gross),save:Math.round(c.save)};
   $('salaryR').max=Math.ceil(c.max);$('saveR').max=Math.ceil(c.maxSave);$('extraR').max=Math.ceil(c.maxExtra);
-  for(const [i] of [...F,...A]){if(i==='slp'){$(i).checked=s.slp;continue}
+  for(const [i] of [...F,...B,...A]){if(i==='slp'){$(i).checked=s.slp;continue}
     if(on!==i)$(i).value=show[i];if($(i+'R')&&on!==i+'R')$(i+'R').value=show[i]}
   for(const [i] of F){const e=$(i+'R');e.style.setProperty('--p',(+e.max?e.value/e.max*100:0)+'%')}
   $('kNet').textContent=kr(c.net);$('kGross').textContent=kr(c.gross);$('kSave').textContent=kr(c.save);$('kRev').textContent=kr(c.rev);
-  const R=[['Nettolön',c.net,'#ffffff','var(--acc)'],['Inkomstskatt',c.tax,'#ff9d8a'],['Arbetsgivaravgifter',c.aga,'#ff6b57'],['Särskild löneskatt',c.slp,'#e04a3a'],['Semester, avsättning',c.vac,'#9fe0ff'],['Tjänstepension',c.pen,'#5cc3f5'],['Extra tjänstepension',s.extra,'#2fa3e0'],['Företagskonto',c.save,'#ffd84d'],['Arbetsverktyg',s.tools,'#b9c4ea'],['Konsultbolagets andel',c.cust*(1-s.share/100),'#6f86e8']].filter(r=>r[1]>0||r[0]==='Företagskonto');
+  const R=[['Nettolön',c.net,'#ffffff','var(--acc)'],['Inkomstskatt',c.tax,'#ff9d8a'],['Arbetsgivaravgifter',c.aga,'#ff6b57'],['Särskild löneskatt',c.slp,'#e04a3a'],['Semester, avsättning',c.vac,'#9fe0ff'],['Tjänstepension',c.pen,'#5cc3f5'],['Extra tjänstepension',s.extra,'#2fa3e0'],['Företagskonto',c.save,'#ffd84d'],['Tjänstebil',s.car,'#f59ad0'],['Arbetsverktyg',s.tools,'#b9c4ea'],['Konsultbolagets andel',c.cust*(1-s.share/100),'#6f86e8']].filter(r=>r[1]>0||r[0]==='Företagskonto');
   const tot=c.cust+s.other||1,h=s.hours*s.deg/100||1;
   $('strip').innerHTML=R.map(r=>`<i style="flex:${r[1]/tot} 1 0;background:${r[2]}" title="${r[0]}"></i>`).join('');
   $('cap').textContent=`Av varje timme på ${kr(s.rate)} får du ut ${kr(c.net/h)} efter skatt.`;
   $('rows').innerHTML=R.map(r=>`<div class="r"><span>${r[0]}</span><em><i style="width:${Math.min(100,Math.max(0,r[1]/tot*100))}%;background:${r[3]||r[2]}"></i></em><b>${kr(r[1])}</b><span>${kr(r[1]/h)}/h</span></div>`).join('')+`<div class="r sum"><span>${s.other?'Fakturerat plus övrig intäkt':'Fakturerat till kund'}</span><b>${kr(c.cust+s.other)}</b><span>${kr((c.cust+s.other)/h)}/h</span></div>`;
+  const o=calc({...s,car:0,ben:0}),dn=o.net-c.net,ds=o.save-c.save;
+  $('carN').textContent=s.car||s.ben?`Med bilen får du ${kr(dn)} mindre efter skatt${ds>=1?` och ${kr(ds)} mindre till företagskontot`:''} per månad.`:'Fyll i båda fälten för att se vad bilen kostar dig.';
   const pens=c.pen+s.extra,w=[];
+  if(c.net<0)w.push('Skatten på bilförmånen är högre än lönen.');
   if(c.short<0)w.push(`Kostnaderna är ${kr(-c.short)} högre än intäkten.`);
   if(s.hold==='save'&&s.save>c.maxSave+1&&c.short>=0)w.push(`Företagskontot kan högst få ${kr(c.maxSave)}.`);
   if(pens>Math.min(.35*c.gross,10*PBB/12)&&s.extra>0)w.push('Pensionen överstiger huvudregelns avdragsgräns: 35 % av lönen, högst 592 000 kr per år 2026.');
